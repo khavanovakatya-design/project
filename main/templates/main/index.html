@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Фото в текст</title>
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <style>
+    :root {
+      --blue: #4f9bff;
+      --blue-dark: #3b8af5;
+      --text: #1c1c28;
+      --muted: #6b6b6b;
+      --border: #e6e8ec;
+      --bg-card: #fafafa;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background: #fff;
+    }
+    .page { max-width: 1340px; margin: 0 auto; padding: 70px 20px 60px; }
+    h1 { text-align: center; font-size: 42px; font-weight: 800; margin: 0 0 18px; letter-spacing: -0.5px; }
+    .subtitle { text-align: center; color: var(--muted); font-size: 21px; line-height: 1.55; margin: 0 auto 44px; max-width: 1200px; }
+
+    .box { max-width: 1060px; margin: 0 auto; }
+
+    .dropzone {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 22px 26px; background: #f8faff;
+      border: 2px dashed #8fbaff; border-radius: 18px;
+      transition: background .15s, border-color .15s;
+    }
+    .dropzone.dragover { background: #eaf2ff; border-color: var(--blue-dark); }
+    .dz-left { display: flex; align-items: center; gap: 14px; font-size: 18px; }
+    .dz-icon { width: 38px; height: 38px; border-radius: 50%; background: #e8f1ff; display: grid; place-items: center; }
+    .dz-icon svg { width: 22px; height: 22px; stroke: var(--blue); }
+    .browse { color: var(--blue); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+    .browse:hover { text-decoration: underline; }
+    .link-btn { background: none; border: 0; padding: 4px; cursor: pointer; display: inline-grid; }
+    .link-btn svg { width: 22px; height: 22px; stroke: #333; }
+
+    .uploaded { margin-top: 22px; padding: 20px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; }
+    .uploaded-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .uploaded-head h2 { font-size: 19px; margin: 0; }
+    .count { color: var(--muted); font-size: 16px; }
+
+    .file { display: flex; align-items: center; gap: 20px; padding: 10px; margin-bottom: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; }
+    .thumb { position: relative; width: 125px; height: 92px; flex: none; border-radius: 10px; overflow: hidden; background: #222; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .file-name { flex: 1; font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .del { background: none; border: 0; cursor: pointer; padding: 8px; margin-right: 8px; display: inline-grid; }
+    .del svg { width: 22px; height: 22px; stroke: var(--red); }
+    .empty { text-align: center; color: var(--muted); padding: 26px 0; }
+
+    .actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+    .send { background: var(--blue); color: #fff; border: 0; border-radius: 10px; padding: 15px 20px; font: inherit; font-size: 18px; cursor: pointer; }
+    .send:hover { background: var(--blue-dark); }
+
+    .hidden { display: none; }
+    :focus-visible { outline: 3px solid #1d6ef0; outline-offset: 2px; }
+    @media (max-width: 640px) {
+      h1 { font-size: 32px; }
+      .subtitle { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>фото в текст</h1>
+    <p class="subtitle">Преобразуйте картинка в текст с помощью нашего конвертера из фото в текст. Загрузите свои фотографии в наш инструмент и скопировать текст с фото.</p>
+
+    <div class="box">
+      <!-- Загрузка: форма отправляется автоматически после выбора файлов -->
+      <form id="upload-form" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input id="file-input" class="hidden" type="file" name="images" accept="image/*" multiple>
+
+        <div id="dropzone" class="dropzone">
+          <div class="dz-left">
+            <span class="dz-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+            </span>
+            <span>Перетащите изображения или <button type="button" id="browse" class="browse">Просматривать</button></span>
+          </div>
+        </div>
+      </form>
+
+      <section class="uploaded">
+        <div class="uploaded-head">
+          <h2>Загружено</h2>
+          <span class="count" id="count">{{ photos|length }} file</span>
+        </div>
+
+        <div id="file-list">
+          {% for photo in photos %}
+            <div class="file">
+              <div class="thumb">
+                <img src="{{ photo.image.url }}" alt="{{ photo.name }}">
+              </div>
+              <span class="file-name">{{ photo.name }}</span>
+              <button type="button" class="del" data-url="{% url 'delete_photo' photo.pk %}" aria-label="Удалить {{ photo.name }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+        <p class="empty" id="empty" {% if photos %}hidden{% endif %}>Пока нет загруженных изображений</p>
+
+        <template id="row-tpl">
+          <div class="file">
+            <div class="thumb">
+              <img alt="">
+            </div>
+            <span class="file-name"></span>
+            <button type="button" class="del" aria-label="Удалить">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            </button>
+          </div>
+        </template>
+
+        <div class="actions">
+          <!-- без функционала -->
+          <button type="button" class="send">Отправить и извлечь</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const input = document.getElementById('file-input');
+    const zone = document.getElementById('dropzone');
+    const list = document.getElementById('file-list');
+    const countEl = document.getElementById('count');
+    const emptyEl = document.getElementById('empty');
+    const tpl = document.getElementById('row-tpl');
+    const csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+    function refresh() {
+      const n = list.querySelectorAll('.file').length;
+      countEl.textContent = n + ' file';
+      emptyEl.hidden = n > 0;
+    }
+
+    function addRow(p) {
+      const row = tpl.content.firstElementChild.cloneNode(true);
+      const img = row.querySelector('img');
+      img.src = p.url;
+      img.alt = p.name;
+      row.querySelector('.file-name').textContent = p.name;
+      const btn = row.querySelector('.del');
+      btn.dataset.url = p.delete_url;
+      btn.setAttribute('aria-label', 'Удалить ' + p.name);
+      list.prepend(row);
+    }
+
+    async function upload(files) {
+      if (!files.length) return;
+      const fd = new FormData();
+      for (const f of files) fd.append('images', f);
+      try {
+        const r = await fetch(location.href, {
+          method: 'POST',
+          body: fd,
+          headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!r.ok) throw new Error(r.status);
+        const data = await r.json();
+        data.photos.forEach(addRow);
+        refresh();
+      } catch (e) {
+        alert('Не удалось загрузить файлы');
+      }
+    }
+
+    document.getElementById('browse').addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { upload(input.files); input.value = ''; });
+    document.getElementById('upload-form').addEventListener('submit', e => e.preventDefault());
+
+    ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => {
+      e.preventDefault(); zone.classList.add('dragover');
+    }));
+    ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => {
+      e.preventDefault(); zone.classList.remove('dragover');
+    }));
+    zone.addEventListener('drop', e => upload(e.dataTransfer.files));
+
+    list.addEventListener('click', async e => {
+      const btn = e.target.closest('.del');
+      if (!btn) return;
+      btn.disabled = true;
+      try {
+        const r = await fetch(btn.dataset.url, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!r.ok) throw new Error(r.status);
+        btn.closest('.file').remove();
+        refresh();
+      } catch (err) {
+        btn.disabled = false;
+        alert('Не удалось удалить файл');
+      }
+    });
+  </script>
+</body>
+</html>
