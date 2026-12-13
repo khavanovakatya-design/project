@@ -5,4 +5,5 @@ from . import views
 urlpatterns = [
     path("", views.index, name="index"),
     path("delete/<int:pk>/", views.delete_photo, name="delete_photo"),
+    path("recognize/", views.recognize, name="recognize"),
 ]

@@ -2,7 +2,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-
+from .ocr import extract_receipt
 from .models import Photo
 
 
@@ -39,3 +39,16 @@ def delete_photo(request, pk):
     if is_ajax(request):
         return JsonResponse({"ok": True})
     return redirect("index")
+
+@require_POST
+def recognize(request):
+    results = []
+    for photo in Photo.objects.all():
+        try:
+            data = extract_receipt(photo.image.path)
+        except Exception as e:
+            data = {"error": str(e)}
+        results.append({"id": photo.pk, "name": photo.name, **data})
+    return JsonResponse(
+        {"results": results}, json_dumps_params={"ensure_ascii": False}
+    )
