@@ -40,15 +40,35 @@ def delete_photo(request, pk):
         return JsonResponse({"ok": True})
     return redirect("index")
 
+
+def _empty_result():
+    return {
+        "store": None,
+        "date": None,
+        "total": None,
+        "error": None,
+    }
+
+
 @require_POST
 def recognize(request):
     results = []
-    for photo in Photo.objects.all():
+    ids = request.POST.getlist("ids")
+    qs = Photo.objects.filter(pk__in=ids) if ids else Photo.objects.all()
+
+    for photo in qs:
+        result = _empty_result()
         try:
             data = extract_receipt(photo.image.path)
+            result.update({
+                "store": data.get("store"),
+                "date": data.get("date"),
+                "total": data.get("total"),
+            })
         except Exception as e:
-            data = {"error": str(e)}
-        results.append({"id": photo.pk, "name": photo.name, **data})
+            result["error"] = str(e)
+        results.append({"id": photo.pk, "name": photo.name, **result})
+
     return JsonResponse(
         {"results": results}, json_dumps_params={"ensure_ascii": False}
     )
