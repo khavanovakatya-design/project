@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Фото в текст</title>
+  <title>Распознавание чеков</title>
   <meta name="csrf-token" content="{{ csrf_token }}">
   <style>
     :root {
@@ -56,7 +56,9 @@
     .del svg { width: 22px; height: 22px; stroke: var(--red); }
     .empty { text-align: center; color: var(--muted); padding: 26px 0; }
 
-    .actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+    .actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+    .send.download { background: #fff; color: var(--blue); border: 2px solid var(--blue); padding: 13px 18px; }
+    .send.download:hover { background: #eaf2ff; }
     .send { background: var(--blue); color: #fff; border: 0; border-radius: 10px; padding: 15px 20px; font: inherit; font-size: 18px; cursor: pointer; }
     .send:hover { background: var(--blue-dark); }
     
@@ -72,11 +74,10 @@
 </head>
 <body>
   <main class="page">
-    <h1>фото в текст</h1>
-    <p class="subtitle">Преобразуйте картинка в текст с помощью нашего конвертера из фото в текст. Загрузите свои фотографии в наш инструмент и скопировать текст с фото.</p>
+    <h1>распознавание чеков</h1>
+    <p class="subtitle">Загрузите фото чека, и мы автоматически найдём название магазина, дату и итоговую сумму. Результат можно посмотреть на странице и скачать в формате JSON.</p>
 
     <div class="box">
-      <!-- Загрузка: форма отправляется автоматически после выбора файлов -->
       <form id="upload-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
         <input id="file-input" class="hidden" type="file" name="images" accept="image/*" multiple>
@@ -125,7 +126,7 @@
         </template>
 
         <div class="actions">
-          <!-- без функционала -->
+          <button type="button" class="send download" id="download" hidden>Скачать JSON</button>
           <button type="button" class="send" id="extract">Отправить и извлечь</button>
         </div>
         <pre class="result" id="result" hidden></pre>
@@ -211,6 +212,8 @@
 
     const extractBtn = document.getElementById('extract');
     const resultEl = document.getElementById('result');
+    const downloadBtn = document.getElementById('download');
+    let lastResult = null;
 
     extractBtn.addEventListener('click', async () => {
       if (!list.querySelectorAll('.file').length) {
@@ -228,12 +231,27 @@
         const data = await r.json();
         resultEl.textContent = JSON.stringify(data, null, 2);
         resultEl.hidden = false;
+        lastResult = data;
+        downloadBtn.hidden = false;
       } catch (e) {
         alert('Не удалось распознать');
       } finally {
         extractBtn.disabled = false;
         extractBtn.textContent = 'Отправить и извлечь';
       }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!lastResult) return;
+      const blob = new Blob([JSON.stringify(lastResult, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'receipts-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     });
   </script>
 </body>
