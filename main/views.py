@@ -5,10 +5,8 @@ from django.views.decorators.http import require_POST
 from .ocr import extract_receipt
 from .models import Photo
 
-
 def is_ajax(request):
     return request.headers.get("X-Requested-With") == "XMLHttpRequest"
-
 
 def photo_to_dict(photo):
     return {
@@ -17,7 +15,6 @@ def photo_to_dict(photo):
         "url": photo.image.url,
         "delete_url": reverse("delete_photo", args=[photo.pk]),
     }
-
 
 def index(request):
     if request.method == "POST":
@@ -30,7 +27,6 @@ def index(request):
         return redirect("index")
     return render(request, "main/index.html", {"photos": Photo.objects.all()})
 
-
 @require_POST
 def delete_photo(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
@@ -40,16 +36,6 @@ def delete_photo(request, pk):
         return JsonResponse({"ok": True})
     return redirect("index")
 
-
-def _empty_result():
-    return {
-        "store": None,
-        "date": None,
-        "total": None,
-        "error": None,
-    }
-
-
 @require_POST
 def recognize(request):
     results = []
@@ -57,17 +43,16 @@ def recognize(request):
     qs = Photo.objects.filter(pk__in=ids) if ids else Photo.objects.all()
 
     for photo in qs:
-        result = _empty_result()
         try:
             data = extract_receipt(photo.image.path)
-            result.update({
-                "store": data.get("store"),
-                "date": data.get("date"),
-                "total": data.get("total"),
-            })
-        except Exception as e:
-            result["error"] = str(e)
-        results.append({"id": photo.pk, "name": photo.name, **result})
+        except Exception:
+            data = {}
+        results.append({
+            "name": photo.name,
+            "store": data.get("store"),
+            "date": data.get("date"),
+            "total": data.get("total"),
+        })
 
     return JsonResponse(
         {"results": results}, json_dumps_params={"ensure_ascii": False}
